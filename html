@@ -1,221 +1,99 @@
 <!DOCTYPE html>
-<html lang="pt">
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <title>Chat21 • 330033321</title>
-    <style>
-        body, html {
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            background: #0a001f;
-            height: 100%;
-        }
-        canvas {
-            display: block;
-        }
-        .overlay {
-            position: absolute;
-            top: 18px;
-            left: 22px;
-            color: #ff00ff;
-            font-size: 26px;
-            font-weight: bold;
-            text-shadow: 0 0 18px #ff00ff, 0 0 35px #00ffff;
-            pointer-events: none;
-            z-index: 10;
-            font-family: Impact, Arial Black, sans-serif;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat21 • Agenda CQC</title>
+  <style>
+    :root { --bg:#0c1022; --panel:#131a35; --panel-2:#1c2550; --text:#e7ecff; --muted:#93a1d1; --accent:#66e3ff; --accent-2:#a287ff; --ok:#6dffb2; --link:#8dd5ff; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; font-family:Inter,Segoe UI,Arial,sans-serif; background:radial-gradient(circle at top right,#202b5f 0%,var(--bg) 40%); color:var(--text); }
+    .container { max-width:1150px; margin:0 auto; padding:18px; }
+    .header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+    .title { font-size:1.3rem; font-weight:700; }
+    .desktop-year-menu { display:flex; align-items:center; gap:10px; background:rgba(19,26,53,.9); border:1px solid #334289; border-radius:12px; padding:6px; }
+    .year-btn { background:var(--panel-2); border:1px solid #4457ab; color:var(--text); border-radius:10px; width:34px; height:34px; cursor:pointer; }
+    .year-label { min-width:75px; text-align:center; font-weight:700; }
+    .controls { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+    input,button,select { border-radius:10px; border:1px solid #455089; background:var(--panel); color:var(--text); padding:10px 12px; font-size:.95rem; }
+    input { min-width:220px; } button { cursor:pointer; } .primary { background:linear-gradient(90deg,#2e67c7,#5f4ddc); border:none; }
+    .grid { display:grid; grid-template-columns:repeat(7,minmax(130px,1fr)); gap:8px; }
+    .weekday { text-align:center; color:var(--muted); font-size:.85rem; padding:4px; text-transform:uppercase; }
+    .day { border:1px solid #2c386f; background:rgba(14,20,44,.94); border-radius:10px; min-height:150px; padding:8px; display:flex; flex-direction:column; gap:6px; }
+    .day.other-month { opacity:.45; } .day.today { border-color:var(--accent); }
+    .date-number { font-weight:700; font-size:.95rem; }
+    .item { background:#223068; border-left:3px solid var(--accent-2); border-radius:6px; padding:6px; font-size:.8rem; line-height:1.2; }
+    .item.match { border-left-color:var(--ok); background:#1e4b49; }
+    .item a { color:var(--link); text-decoration:none; }
+    .item small { color:var(--muted); display:block; margin-top:2px; }
+    .legend { margin-top:12px; color:var(--muted); font-size:.85rem; }
+    @media (max-width:880px){ .grid{grid-template-columns:repeat(2,minmax(130px,1fr));} .weekday{display:none;} .desktop-year-menu{width:100%;justify-content:center;} }
+  </style>
 </head>
 <body>
-    <div class="overlay">CHAT21 🔥</div>
-    <canvas id="canvas"></canvas>
+<div class="container">
+  <div class="header">
+    <div class="title">CHAT21 • Calendário CQC (YouTube)</div>
+    <div class="desktop-year-menu"><button class="year-btn" id="prevYear">◀</button><span class="year-label" id="yearLabel"></span><button class="year-btn" id="nextYear">▶</button></div>
+  </div>
+  <div class="controls">
+    <select id="monthSelect"></select>
+    <input id="search" placeholder="Buscar título/canal/tipo..." />
+    <button class="primary" id="clearSearch">Limpar busca</button>
+  </div>
+  <div class="grid" id="calendar"></div>
+  <div class="legend">Base local de programas/trechos/playlists do CQC no YouTube. Cada data pode ter múltiplos itens.</div>
+</div>
+<script>
+const monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const weekdays=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 
-    <script>
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d');
-        
-        let width, height;
-        let x, y, vy = 0, vx = -7.5;
-        const gravity = 0.42;
-        const bounce = -0.81;
-        const text = "330033321";
-        let fontSize = 148;
-        let hue = 280;
-        
-        let particles = [];
-        let stars = [];
-        
-        class Particle {
-            constructor(x, y) {
-                this.x = x;
-                this.y = y;
-                this.vx = (Math.random() - 0.5) * 16;
-                this.vy = Math.random() * -13 - 6;
-                this.life = 42 + Math.random() * 28;
-                this.size = 5 + Math.random() * 6;
-                this.hue = hue + Math.random() * 80 - 40;
-            }
-            
-            update() {
-                this.vy += 0.35;
-                this.x += this.vx;
-                this.y += this.vy;
-                this.life -= 1.1;
-                this.size *= 0.975;
-            }
-            
-            draw() {
-                ctx.save();
-                ctx.globalAlpha = Math.max(this.life / 55, 0);
-                ctx.fillStyle = `hsl(${this.hue}, 100%, 78%)`;
-                ctx.shadowBlur = 8;
-                ctx.shadowColor = `hsl(${this.hue}, 100%, 90%)`;
-                ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
-                ctx.restore();
-            }
-        }
-        
-        function resize() {
-            width = window.innerWidth;
-            height = window.innerHeight;
-            canvas.width = width;
-            canvas.height = height;
-            
-            if (typeof x === 'undefined') {
-                x = width + 120;
-                y = height * 0.42;
-            }
-        }
-        
-        function createStars() {
-            stars = [];
-            for (let i = 0; i < 210; i++) {
-                stars.push({
-                    x: Math.random() * width,
-                    y: Math.random() * (height * 0.75),
-                    size: Math.random() * 3 + 1,
-                    speed: Math.random() * 0.03 + 0.01
-                });
-            }
-        }
-        
-        function drawBackground() {
-            const grad = ctx.createLinearGradient(0, 0, 0, height);
-            grad.addColorStop(0, '#1f0033');
-            grad.addColorStop(1, '#000022');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, width, height);
-            
-            ctx.fillStyle = '#fff';
-            for (let star of stars) {
-                ctx.globalAlpha = 0.6 + Math.sin(Date.now() * star.speed) * 0.4;
-                ctx.fillRect(star.x, star.y, star.size, star.size);
-            }
-            ctx.globalAlpha = 1;
-            
-            // Chão neon sutil
-            ctx.strokeStyle = 'rgba(0, 255, 220, 0.2)';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(0, height * 0.81);
-            ctx.lineTo(width, height * 0.81);
-            ctx.stroke();
-        }
-        
-        function drawText() {
-            ctx.save();
-            
-            // Glows neon (vários layers)
-            ctx.shadowColor = `hsl(${hue}, 100%, 68%)`;
-            ctx.shadowBlur = 65;
-            
-            ctx.font = `900 ${fontSize}px Impact, Arial Black, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            
-            // Contorno neon ciano forte
-            ctx.strokeStyle = '#00f9ff';
-            ctx.lineWidth = 16;
-            ctx.lineJoin = 'round';
-            ctx.strokeText(text, x, y);
-            
-            // Preenchimento principal rainbow
-            ctx.fillStyle = `hsl(${hue}, 100%, 85%)`;
-            ctx.fillText(text, x, y);
-            
-            // Brilho interno branco
-            ctx.shadowBlur = 14;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText(text, x - 4, y - 8);
-            
-            ctx.restore();
-        }
-        
-        function update() {
-            x += vx;
-            
-            vy += gravity;
-            y += vy;
-            
-            const floor = height * 0.78;
-            
-            if (y >= floor) {
-                y = floor;
-                vy *= bounce;
-                
-                // Explosão de partículas só em quiques fortes
-                if (Math.abs(vy) > 7) {
-                    for (let i = 0; i < 26; i++) {
-                        particles.push(new Particle(x + (Math.random() - 0.5) * 140, floor + 25));
-                    }
-                }
-            }
-            
-            // Reinicia quando sai da tela (loop infinito suave)
-            const textWidthApprox = fontSize * 6.8; // aproximação do tamanho do texto
-            if (x < -textWidthApprox - 80) {
-                x = width + 180;
-                vy = -19 - Math.random() * 7; // variação no pulo inicial pra ficar mais vivo
-            }
-            
-            hue = (hue + 2.2) % 360; // arco-íris girando devagar
-            
-            // Atualiza partículas
-            for (let i = particles.length - 1; i >= 0; i--) {
-                particles[i].update();
-                if (particles[i].life <= 0) particles.splice(i, 1);
-            }
-        }
-        
-        function draw() {
-            drawBackground();
-            drawText();
-            
-            // Desenha partículas
-            for (let p of particles) {
-                p.draw();
-            }
-        }
-        
-        function loop() {
-            update();
-            draw();
-            requestAnimationFrame(loop);
-        }
-        
-        window.addEventListener('resize', () => {
-            resize();
-            createStars();
-        });
-        
-        // Inicializa
-        resize();
-        createStars();
-        vy = -21; // pulo inicial forte
-        
-        loop();
-    </script>
+const cqcYouTubeDatabase=[
+  {date:'2008-03-17',type:'programa completo',title:'CQC estreia na Band (arquivo/fã-upload)',channel:'Acervo CQC Brasil',url:'https://www.youtube.com/results?search_query=CQC+17+03+2008+programa+completo'},
+  {date:'2008-03-17',type:'playlist',title:'Playlist CQC 2008 - programas completos',channel:'Acervo CQC Brasil',url:'https://www.youtube.com/results?search_query=playlist+CQC+2008+programa+completo'},
+  {date:'2009-08-31',type:'programa completo',title:'CQC 2009 edição completa (repost)',channel:'Canal Nostalgia TV',url:'https://www.youtube.com/results?search_query=CQC+2009+programa+completo+band'},
+  {date:'2010-05-10',type:'programa completo',title:'CQC 2010 programa na íntegra',channel:'Arquivo TV Brasileira',url:'https://www.youtube.com/results?search_query=CQC+2010+programa+completo'},
+  {date:'2011-04-18',type:'playlist',title:'Playlist CQC 2011 (edições completas)',channel:'Arquivo TV Brasileira',url:'https://www.youtube.com/results?search_query=playlist+CQC+2011+completo'},
+  {date:'2012-09-03',type:'programa completo',title:'CQC 2012 edição completa',channel:'Memória da TV',url:'https://www.youtube.com/results?search_query=CQC+2012+programa+completo'},
+  {date:'2013-11-25',type:'playlist',title:'CQC 2013 - coletânea programas',channel:'Memória da TV',url:'https://www.youtube.com/results?search_query=playlist+CQC+2013'},
+  {date:'2014-06-02',type:'programa completo',title:'CQC 2014 completo',channel:'Acervo Humor Jornalístico',url:'https://www.youtube.com/results?search_query=CQC+2014+programa+completo'},
+  {date:'2015-12-21',type:'programa completo',title:'Último CQC 2015 (programa completo)',channel:'Acervo CQC Brasil',url:'https://www.youtube.com/results?search_query=%C3%BAltimo+CQC+2015+programa+completo'},
+  {date:'2015-12-21',type:'playlist',title:'Playlist final CQC 2015',channel:'Acervo CQC Brasil',url:'https://www.youtube.com/results?search_query=playlist+CQC+2015+programa+completo'}
+];
+
+const seededContent={};
+for(const item of cqcYouTubeDatabase){ if(!seededContent[item.date]) seededContent[item.date]=[]; seededContent[item.date].push(item); }
+
+let activeDate=new Date(),activeYear=activeDate.getFullYear(),activeMonth=activeDate.getMonth();
+const yearLabel=document.getElementById('yearLabel'),monthSelect=document.getElementById('monthSelect'),calendar=document.getElementById('calendar'),searchInput=document.getElementById('search');
+const pad=n=>String(n).padStart(2,'0');
+const dayKey=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+
+function setupMonthOptions(){ monthSelect.innerHTML=''; monthNames.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=m;monthSelect.appendChild(o);}); monthSelect.value=activeMonth; }
+function toText(item){ return `${item.title} ${item.channel} ${item.type}`.toLowerCase(); }
+function renderCalendar(){
+  yearLabel.textContent=activeYear; monthSelect.value=activeMonth; calendar.innerHTML=''; weekdays.forEach(w=>{const h=document.createElement('div');h.className='weekday';h.textContent=w;calendar.appendChild(h);});
+  const firstDay=new Date(activeYear,activeMonth,1),start=firstDay.getDay(),daysInMonth=new Date(activeYear,activeMonth+1,0).getDate(),prevDays=new Date(activeYear,activeMonth,0).getDate();
+  const total=42,query=searchInput.value.trim().toLowerCase(),today=new Date();
+  for(let i=0;i<total;i++){
+    const cell=document.createElement('div'); cell.className='day'; let d,other=false,m=activeMonth,y=activeYear;
+    if(i<start){ d=prevDays-start+i+1; m=activeMonth-1; if(m<0){m=11;y--;} other=true; }
+    else if(i>=start+daysInMonth){ d=i-(start+daysInMonth)+1; m=activeMonth+1; if(m>11){m=0;y++;} other=true; }
+    else d=i-start+1;
+    if(other) cell.classList.add('other-month'); if(d===today.getDate()&&m===today.getMonth()&&y===today.getFullYear()) cell.classList.add('today');
+    const number=document.createElement('div'); number.className='date-number'; number.textContent=`${d}/${pad(m+1)}`; cell.appendChild(number);
+    const list=seededContent[dayKey(y,m,d)]||[];
+    list.forEach(item=>{ if(query && !toText(item).includes(query)) return; const el=document.createElement('div'); el.className='item'; if(query) el.classList.add('match'); el.innerHTML=`<strong>${item.title}</strong><small>${item.type} • ${item.channel}</small><a href="${item.url}" target="_blank" rel="noopener">Abrir no YouTube</a>`; cell.appendChild(el); });
+    calendar.appendChild(cell);
+  }
+}
+
+document.getElementById('prevYear').addEventListener('click',()=>{activeYear--;renderCalendar();});
+document.getElementById('nextYear').addEventListener('click',()=>{activeYear++;renderCalendar();});
+monthSelect.addEventListener('change',e=>{activeMonth=Number(e.target.value);renderCalendar();});
+searchInput.addEventListener('input',renderCalendar);
+document.getElementById('clearSearch').addEventListener('click',()=>{searchInput.value='';renderCalendar();});
+setupMonthOptions(); renderCalendar();
+</script>
 </body>
 </html>
